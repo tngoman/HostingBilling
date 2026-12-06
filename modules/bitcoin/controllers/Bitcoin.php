@@ -89,6 +89,7 @@ class Bitcoin extends Hosting_Billing
 
 		$data['btc_amount'] = $this->round_up($btc_amount, 3);
 
+		$secret = $this->_callback_secret($invoice, $info->client, $invoice_due, $data['btc_amount']);
 		$callback_url = base_url().'bitcoin/success/?usdamount='.$invoice_due.'&invoicename='.$info->reference_no.'&btcamount='.$data['btc_amount'].'&invoice='.$invoice.'&client='.$info->client.'&secret='.$secret;
 
 		$url = $blockchain_receive_root . "v2/receive?key=" . $my_api_key . "&callback=". urlencode($callback_url) . "&xpub=" . $my_xpub;
@@ -111,7 +112,18 @@ class Bitcoin extends Hosting_Billing
 	}
 	
 
+	private function _callback_secret($invoice, $client, $usdamount, $btcamount)
+	{
+		return hash_hmac('sha256', $invoice.'|'.$client.'|'.$usdamount.'|'.$btcamount, (string) $this->blockchain_api_key);
+	}
+
+
 	function success(){
+		if (empty($this->blockchain_api_key) || !isset($_GET['secret'], $_GET['invoice'], $_GET['client'], $_GET['usdamount'], $_GET['btcamount'])
+			|| !hash_equals($this->_callback_secret($_GET['invoice'], $_GET['client'], $_GET['usdamount'], $_GET['btcamount']), (string) $_GET['secret'])) {
+			show_404();
+			return;
+		}
 		echo "*ok*";
 		function round_up ( $value, $precision ) { 
 			$pow = pow ( 10, $precision ); 
